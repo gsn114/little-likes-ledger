@@ -2,7 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ThumbsUp, ThumbsDown, ChevronLeft, ChevronRight, Trophy } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { useServerFn } from "@tanstack/react-start";
+import { castVote, getMonthVotes, unlockFamily } from "@/lib/votes.functions";
 
 const MEMBERS = [
   { id: "mom", name: "Мама", emoji: "👩" },
@@ -18,17 +19,7 @@ const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.ge
 const monthVotes = (y: number, m: number) =>
   queryOptions({
     queryKey: ["votes", y, m],
-    queryFn: async () => {
-      const from = `${y}-${pad(m + 1)}-01`;
-      const to = iso(new Date(y, m + 1, 0));
-      const { data, error } = await supabase
-        .from("votes")
-        .select("id, member, day, value, voter, comment")
-        .gte("day", from)
-        .lte("day", to);
-      if (error) throw error;
-      return data;
-    },
+    queryFn: () => getMonthVotes({ data: { y, m } }),
   });
 
 export const Route = createFileRoute("/")({
@@ -60,7 +51,12 @@ function Index() {
   const member = m ?? "mom";
   const now = new Date();
   const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() });
-  const { data } = useSuspenseQuery(monthVotes(ym.y, ym.m));
+  const { data: res } = useSuspenseQuery(monthVotes(ym.y, ym.m));
+  const data = res.votes;
+  const unlock = useServerFn(unlockFamily);
+  const cast = useServerFn(castVote);
+  const [pw, setPw] = useState("");
+  const [pwError, setPwError] = useState(false);
   const qc = useQueryClient();
   const today = iso(now);
 
@@ -76,19 +72,13 @@ function Index() {
     localStorage.setItem("voter", v);
     setVoterState(v);
   };
-  const { data: todayVotes } = useSuspenseQuery(monthVotes(now.getFullYear(), now.getMonth()));
-  const mine = voter ? todayVotes.find((v) => v.voter === voter && v.member === member && v.day === today) : undefined;
+  const { data: todayRes } = useSuspenseQuery(monthVotes(now.getFullYear(), now.getMonth()));
+  const mine = voter ? todayRes.votes.find((v) => v.voter === voter && v.member === member && v.day === today) : undefined;
 
   const vote = useMutation({
     mutationFn: async (value: 1 | -1) => {
       if (!voter || voter === member) return;
-      if (mine) {
-        const { error } = await supabase.from("votes").delete().eq("id", mine.id);
-        if (error) throw error;
-        if (mine.value === value) return;
-      }
-      const { error } = await supabase.from("votes").insert({ member, value, day: today, voter, comment: comment.trim() || null });
-      if (error) throw error;
+      await cast({ data: { voter, member, value, day: today, comment: comment.trim() || null } });
     },
     onSuccess: () => {
       setComment("");
@@ -113,6 +103,37 @@ function Index() {
   const current = MEMBERS.find((x) => x.id === member)!;
 
   if (!ready) return <main className="min-h-screen bg-background" />;
+  if (res.locked)
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-background px-4 py-8">
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const r = await unlock({ data: { password: pw } });
+            if (r.ok) {
+              setPw("");
+              await qc.invalidateQueries({ queryKey: ["votes"] });
+            } else setPwError(true);
+          }}
+          className="w-full max-w-md rounded-3xl bg-card p-8 text-center shadow-soft"
+        >
+          <h1 className="font-display text-3xl font-bold text-foreground">Семейные оценки</h1>
+          <p className="mt-2 text-muted-foreground">Введите семейный пароль. Телефон его запомнит.</p>
+          <input
+            type="password"
+            value={pw}
+            onChange={(e) => setPw(e.target.value)}
+            aria-label="Семейный пароль"
+            autoComplete="current-password"
+            className="mt-6 block w-full rounded-2xl border border-input bg-background px-4 py-3 text-foreground"
+          />
+          {pwError && <p className="mt-2 text-sm font-semibold text-dislike">Неверный пароль</p>}
+          <button type="submit" className="mt-4 w-full rounded-2xl bg-primary py-3 font-bold text-primary-foreground">
+            Войти
+          </button>
+        </form>
+      </main>
+    );
   if (!voter)
     return (
       <main className="flex min-h-screen items-center justify-center bg-background px-4 py-8">

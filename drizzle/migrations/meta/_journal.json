@@ -36,6 +36,13 @@
       "when": 1796129725834,
       "tag": "0004_tighten_votes_insert",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796130867662,
+      "tag": "0005_votes_server_only",
+      "breakpoints": true
     }
   ]
 }
