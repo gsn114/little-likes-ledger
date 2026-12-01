@@ -65,9 +65,11 @@ function Index() {
   const today = iso(now);
 
   const [voter, setVoterState] = useState<MemberId | null>(null);
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     const v = localStorage.getItem("voter");
     if (MEMBERS.some((x) => x.id === v)) setVoterState(v as MemberId);
+    setReady(true);
   }, []);
   const [comment, setComment] = useState("");
   const setVoter = (v: MemberId) => {
@@ -110,12 +112,36 @@ function Index() {
   };
   const current = MEMBERS.find((x) => x.id === member)!;
 
+  if (!ready) return <main className="min-h-screen bg-background" />;
+  if (!voter)
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-background px-4 py-8">
+        <div className="w-full max-w-md rounded-3xl bg-card p-8 text-center shadow-soft">
+          <h1 className="font-display text-3xl font-bold text-foreground">Добро пожаловать!</h1>
+          <p className="mt-2 text-muted-foreground">Кем вы являетесь в семье? Выбор запомнится на этом телефоне.</p>
+          <div className="mt-6 grid grid-cols-2 gap-3">
+            {MEMBERS.map((x) => (
+              <button
+                key={x.id}
+                onClick={() => setVoter(x.id)}
+                className="flex flex-col items-center rounded-2xl bg-muted py-5 text-lg font-bold text-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
+              >
+                <span className="text-4xl">{x.emoji}</span>
+                {x.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      </main>
+    );
+
   return (
     <main className="min-h-screen bg-background px-4 py-8">
       <div className="mx-auto max-w-3xl space-y-6">
         <header className="text-center">
           <h1 className="font-display text-4xl font-bold text-foreground sm:text-5xl">Семейные оценки</h1>
           <p className="mt-2 text-muted-foreground">Ставьте лайки и дизлайки за поведение каждый день</p>
+          <p className="mt-1 text-sm text-muted-foreground">Вы: {MEMBERS.find((x) => x.id === voter)?.emoji} {MEMBERS.find((x) => x.id === voter)?.name}</p>
         </header>
 
         <nav className="grid grid-cols-4 gap-2 rounded-3xl bg-card p-2 shadow-soft">
@@ -136,23 +162,9 @@ function Index() {
 
         <section className="rounded-3xl bg-card p-6 text-center shadow-soft">
           <p className="text-lg font-semibold text-foreground">Как сегодня вёл(а) себя {current.name.toLowerCase()}?</p>
-          <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-sm text-muted-foreground">
-            Кто оценивает:
-            {MEMBERS.map((x) => (
-              <button
-                key={x.id}
-                onClick={() => setVoter(x.id)}
-                aria-pressed={voter === x.id}
-                className={`rounded-full px-3 py-1 font-semibold ${voter === x.id ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"}`}
-              >
-                {x.emoji} {x.name}
-              </button>
-            ))}
-          </div>
           {voter === member && (
             <p className="mt-3 text-sm font-semibold text-dislike">Себя оценивать нельзя — выберите другую вкладку</p>
           )}
-          {!voter && <p className="mt-3 text-sm text-muted-foreground">Сначала выберите, кто вы</p>}
           {mine && (
             <p className="mt-3 text-sm text-muted-foreground">
               Вы уже поставили {mine.value > 0 ? "лайк 👍" : "дизлайк 👎"}. Нажмите его ещё раз, чтобы отменить.
