@@ -233,16 +233,34 @@ function Index() {
               .sort((a, b) => b.day.localeCompare(a.day));
             if (list.length === 0) return <p className="text-muted-foreground">Пока нет комментариев</p>;
             return (
-              <ul className="space-y-2">
+              <ul className="space-y-3">
                 {list.map((v) => {
                   const who = MEMBERS.find((x) => x.id === v.voter);
+                  const to = MEMBERS.find((x) => x.id === v.member);
+                  const up = v.value > 0;
                   return (
-                    <li key={v.id} className="rounded-2xl bg-muted px-4 py-2 text-foreground">
-                      <span className="text-sm text-muted-foreground">
-                        {new Date(v.day).toLocaleDateString("ru-RU", { day: "numeric", month: "long" })} ·{" "}
-                        {who ? `${who.emoji} ${who.name}` : "Кто-то"} {v.value > 0 ? "👍" : "👎"}
-                      </span>
-                      <p>{v.comment}</p>
+                    <li
+                      key={v.id}
+                      className={`rounded-2xl border-l-4 bg-muted px-4 py-3 text-foreground ${up ? "border-l-like" : "border-l-dislike"}`}
+                    >
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm">
+                        <span className="rounded-full bg-background px-3 py-1 font-bold text-foreground">
+                          {new Date(v.day).toLocaleDateString("ru-RU", { day: "numeric", month: "long" })}
+                        </span>
+                        <span className="font-bold text-foreground">
+                          {who ? `${who.emoji} ${who.name}` : "Кто-то"}
+                          <span className="mx-1.5 font-normal text-muted-foreground">→</span>
+                          {to ? `${to.emoji} ${to.name}` : "кому-то"}
+                        </span>
+                        <span
+                          className={`ml-auto rounded-full px-3 py-1 text-xs font-bold ${
+                            up ? "bg-like/15 text-like" : "bg-dislike/15 text-dislike"
+                          }`}
+                        >
+                          {up ? "👍 лайк" : "👎 дизлайк"}
+                        </span>
+                      </div>
+                      <p className="mt-2 leading-relaxed">{v.comment}</p>
                     </li>
                   );
                 })}
