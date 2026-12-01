@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ThumbsUp, ThumbsDown, ChevronLeft, ChevronRight, Trophy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -23,7 +23,7 @@ const monthVotes = (y: number, m: number) =>
       const to = iso(new Date(y, m + 1, 0));
       const { data, error } = await supabase
         .from("votes")
-        .select("member, day, value")
+        .select("id, member, day, value, voter")
         .gte("day", from)
         .lte("day", to);
       if (error) throw error;
@@ -64,9 +64,27 @@ function Index() {
   const qc = useQueryClient();
   const today = iso(now);
 
+  const [voter, setVoterState] = useState<MemberId | null>(null);
+  useEffect(() => {
+    const v = localStorage.getItem("voter");
+    if (MEMBERS.some((x) => x.id === v)) setVoterState(v as MemberId);
+  }, []);
+  const setVoter = (v: MemberId) => {
+    localStorage.setItem("voter", v);
+    setVoterState(v);
+  };
+  const { data: todayVotes } = useSuspenseQuery(monthVotes(now.getFullYear(), now.getMonth()));
+  const mine = voter ? todayVotes.find((v) => v.voter === voter && v.member === member && v.day === today) : undefined;
+
   const vote = useMutation({
     mutationFn: async (value: 1 | -1) => {
-      const { error } = await supabase.from("votes").insert({ member, value, day: today });
+      if (!voter) return;
+      if (mine) {
+        const { error } = await supabase.from("votes").delete().eq("id", mine.id);
+        if (error) throw error;
+        if (mine.value === value) return;
+      }
+      const { error } = await supabase.from("votes").insert({ member, value, day: today, voter });
       if (error) throw error;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["votes"] }),
@@ -114,20 +132,41 @@ function Index() {
 
         <section className="rounded-3xl bg-card p-6 text-center shadow-soft">
           <p className="text-lg font-semibold text-foreground">Как сегодня вёл(а) себя {current.name.toLowerCase()}?</p>
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-sm text-muted-foreground">
+            Кто оценивает:
+            {MEMBERS.map((x) => (
+              <button
+                key={x.id}
+                onClick={() => setVoter(x.id)}
+                aria-pressed={voter === x.id}
+                className={`rounded-full px-3 py-1 font-semibold ${voter === x.id ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"}`}
+              >
+                {x.emoji} {x.name}
+              </button>
+            ))}
+          </div>
+          {!voter && <p className="mt-3 text-sm text-muted-foreground">Сначала выберите, кто вы</p>}
+          {mine && (
+            <p className="mt-3 text-sm text-muted-foreground">
+              Вы уже поставили {mine.value > 0 ? "лайк 👍" : "дизлайк 👎"}. Нажмите его ещё раз, чтобы отменить.
+            </p>
+          )}
           <div className="mt-4 flex justify-center gap-4">
             <button
               onClick={() => vote.mutate(1)}
-              disabled={vote.isPending}
-              className="flex items-center gap-2 rounded-full bg-like px-8 py-4 text-lg font-bold text-like-foreground transition-transform hover:scale-105 disabled:opacity-60"
+              disabled={vote.isPending || !voter}
+              aria-pressed={mine?.value === 1}
+              className="flex items-center gap-2 rounded-full bg-like px-8 py-4 text-lg font-bold text-like-foreground transition-transform hover:scale-105 disabled:opacity-60 aria-pressed:ring-4 aria-pressed:ring-foreground/30"
             >
-              <ThumbsUp className="size-6" /> Лайк
+              <ThumbsUp className="size-6" /> {mine?.value === 1 ? "Отменить лайк" : "Лайк"}
             </button>
             <button
               onClick={() => vote.mutate(-1)}
-              disabled={vote.isPending}
-              className="flex items-center gap-2 rounded-full bg-dislike px-8 py-4 text-lg font-bold text-dislike-foreground transition-transform hover:scale-105 disabled:opacity-60"
+              disabled={vote.isPending || !voter}
+              aria-pressed={mine?.value === -1}
+              className="flex items-center gap-2 rounded-full bg-dislike px-8 py-4 text-lg font-bold text-dislike-foreground transition-transform hover:scale-105 disabled:opacity-60 aria-pressed:ring-4 aria-pressed:ring-foreground/30"
             >
-              <ThumbsDown className="size-6" /> Дизлайк
+              <ThumbsDown className="size-6" /> {mine?.value === -1 ? "Отменить дизлайк" : "Дизлайк"}
             </button>
           </div>
         </section>

@@ -21,6 +21,7 @@ export type Database = {
           id: string
           member: string
           value: number
+          voter: string | null
         }
         Insert: {
           created_at?: string
@@ -28,6 +29,7 @@ export type Database = {
           id?: string
           member: string
           value: number
+          voter?: string | null
         }
         Update: {
           created_at?: string
@@ -35,6 +37,7 @@ export type Database = {
           id?: string
           member?: string
           value?: number
+          voter?: string | null
         }
         Relationships: []
       }
