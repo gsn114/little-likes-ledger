@@ -23,7 +23,7 @@ const monthVotes = (y: number, m: number) =>
       const to = iso(new Date(y, m + 1, 0));
       const { data, error } = await supabase
         .from("votes")
-        .select("id, member, day, value, voter")
+        .select("id, member, day, value, voter, comment")
         .gte("day", from)
         .lte("day", to);
       if (error) throw error;
@@ -69,6 +69,7 @@ function Index() {
     const v = localStorage.getItem("voter");
     if (MEMBERS.some((x) => x.id === v)) setVoterState(v as MemberId);
   }, []);
+  const [comment, setComment] = useState("");
   const setVoter = (v: MemberId) => {
     localStorage.setItem("voter", v);
     setVoterState(v);
@@ -84,10 +85,13 @@ function Index() {
         if (error) throw error;
         if (mine.value === value) return;
       }
-      const { error } = await supabase.from("votes").insert({ member, value, day: today, voter });
+      const { error } = await supabase.from("votes").insert({ member, value, day: today, voter, comment: comment.trim() || null });
       if (error) throw error;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["votes"] }),
+    onSuccess: () => {
+      setComment("");
+      return qc.invalidateQueries({ queryKey: ["votes"] });
+    },
   });
 
   const score = (id: string) => data.filter((v) => v.member === id).reduce((a, v) => a + v.value, 0);
@@ -154,6 +158,18 @@ function Index() {
               Вы уже поставили {mine.value > 0 ? "лайк 👍" : "дизлайк 👎"}. Нажмите его ещё раз, чтобы отменить.
             </p>
           )}
+          {voter && voter !== member && !mine && (
+            <textarea
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              maxLength={300}
+              rows={2}
+              aria-label="Комментарий к оценке"
+              placeholder="Комментарий (необязательно): за что оценка?"
+              className="mx-auto mt-4 block w-full max-w-md resize-none rounded-2xl border border-input bg-background px-4 py-2 text-foreground"
+            />
+          )}
+          {mine?.comment && <p className="mt-2 text-sm italic text-foreground">«{mine.comment}»</p>}
           <div className="mt-4 flex justify-center gap-4">
             <button
               onClick={() => vote.mutate(1)}
@@ -207,6 +223,32 @@ function Index() {
               );
             })}
           </div>
+        </section>
+
+        <section className="rounded-3xl bg-card p-6 shadow-soft">
+          <h2 className="mb-3 text-xl font-bold text-foreground">Комментарии за месяц</h2>
+          {(() => {
+            const list = data
+              .filter((v) => v.member === member && v.comment)
+              .sort((a, b) => b.day.localeCompare(a.day));
+            if (list.length === 0) return <p className="text-muted-foreground">Пока нет комментариев</p>;
+            return (
+              <ul className="space-y-2">
+                {list.map((v) => {
+                  const who = MEMBERS.find((x) => x.id === v.voter);
+                  return (
+                    <li key={v.id} className="rounded-2xl bg-muted px-4 py-2 text-foreground">
+                      <span className="text-sm text-muted-foreground">
+                        {new Date(v.day).toLocaleDateString("ru-RU", { day: "numeric", month: "long" })} ·{" "}
+                        {who ? `${who.emoji} ${who.name}` : "Кто-то"} {v.value > 0 ? "👍" : "👎"}
+                      </span>
+                      <p>{v.comment}</p>
+                    </li>
+                  );
+                })}
+              </ul>
+            );
+          })()}
         </section>
 
         <section className="rounded-3xl bg-card p-6 shadow-soft">

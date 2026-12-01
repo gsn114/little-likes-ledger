@@ -1,0 +1,1 @@
+ALTER TABLE public.votes ADD COLUMN comment text CHECK (comment IS NULL OR char_length(comment) <= 300);

@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       votes: {
         Row: {
+          comment: string | null
           created_at: string
           day: string
           id: string
@@ -25,6 +26,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          comment?: string | null
           created_at?: string
           day?: string
           id?: string
@@ -33,6 +35,7 @@ export type Database = {
           voter?: string | null
         }
         Update: {
+          comment?: string | null
           created_at?: string
           day?: string
           id?: string
