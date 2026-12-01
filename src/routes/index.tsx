@@ -1,23 +1,189 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { ThumbsUp, ThumbsDown, ChevronLeft, ChevronRight, Trophy } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
+const MEMBERS = [
+  { id: "mom", name: "Мама", emoji: "👩" },
+  { id: "dad", name: "Папа", emoji: "👨" },
+  { id: "daughter", name: "Дочь", emoji: "👧" },
+  { id: "son", name: "Сын", emoji: "👦" },
+] as const;
+type MemberId = (typeof MEMBERS)[number]["id"];
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+const monthVotes = (y: number, m: number) =>
+  queryOptions({
+    queryKey: ["votes", y, m],
+    queryFn: async () => {
+      const from = `${y}-${pad(m + 1)}-01`;
+      const to = iso(new Date(y, m + 1, 0));
+      const { data, error } = await supabase
+        .from("votes")
+        .select("member, day, value")
+        .gte("day", from)
+        .lte("day", to);
+      if (error) throw error;
+      return data;
+    },
+  });
+
 export const Route = createFileRoute("/")({
+  validateSearch: (s: Record<string, unknown>): { m?: MemberId } => {
+    const v = s["m"];
+    return MEMBERS.some((x) => x.id === v) ? { m: v as MemberId } : {};
+  },
+  loader: ({ context }) => {
+    const now = new Date();
+    return context.queryClient.ensureQueryData(monthVotes(now.getFullYear(), now.getMonth()));
+  },
+  head: () => ({
+    meta: [
+      { title: "Семейные оценки — лайки за поведение" },
+      { name: "description", content: "Календарь оценок поведения мамы, папы, дочки и сына." },
+      { property: "og:title", content: "Семейные оценки" },
+      { property: "og:description", content: "Календарь оценок поведения для всей семьи." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
+const WEEK = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+
 function Index() {
+  const { m } = Route.useSearch();
+  const member = m ?? "mom";
+  const now = new Date();
+  const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() });
+  const { data } = useSuspenseQuery(monthVotes(ym.y, ym.m));
+  const qc = useQueryClient();
+  const today = iso(now);
+
+  const vote = useMutation({
+    mutationFn: async (value: 1 | -1) => {
+      const { error } = await supabase.from("votes").insert({ member, value, day: today });
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["votes"] }),
+  });
+
+  const score = (id: string) => data.filter((v) => v.member === id).reduce((a, v) => a + v.value, 0);
+  const board = [...MEMBERS].sort((a, b) => score(b.id) - score(a.id));
+  const leader = board[0];
+  const leaderScore = leader ? score(leader.id) : 0;
+
+  const first = new Date(ym.y, ym.m, 1);
+  const offset = (first.getDay() + 6) % 7;
+  const days = new Date(ym.y, ym.m + 1, 0).getDate();
+  const cells: (number | null)[] = [...Array(offset).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
+  const monthName = first.toLocaleDateString("ru-RU", { month: "long", year: "numeric" });
+  const shift = (d: number) => {
+    const n = new Date(ym.y, ym.m + d, 1);
+    setYm({ y: n.getFullYear(), m: n.getMonth() });
+  };
+  const current = MEMBERS.find((x) => x.id === member)!;
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
+    <main className="min-h-screen bg-background px-4 py-8">
+      <div className="mx-auto max-w-3xl space-y-6">
+        <header className="text-center">
+          <h1 className="font-display text-4xl font-bold text-foreground sm:text-5xl">Семейные оценки</h1>
+          <p className="mt-2 text-muted-foreground">Ставьте лайки и дизлайки за поведение каждый день</p>
+        </header>
+
+        <nav className="grid grid-cols-4 gap-2 rounded-3xl bg-card p-2 shadow-soft">
+          {MEMBERS.map((x) => (
+            <Link
+              key={x.id}
+              to="/"
+              search={{ m: x.id }}
+              className={`flex flex-col items-center rounded-2xl py-3 text-sm font-semibold transition-colors sm:text-base ${
+                x.id === member ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"
+              }`}
+            >
+              <span className="text-2xl">{x.emoji}</span>
+              {x.name}
+            </Link>
+          ))}
+        </nav>
+
+        <section className="rounded-3xl bg-card p-6 text-center shadow-soft">
+          <p className="text-lg font-semibold text-foreground">Как сегодня вёл(а) себя {current.name.toLowerCase()}?</p>
+          <div className="mt-4 flex justify-center gap-4">
+            <button
+              onClick={() => vote.mutate(1)}
+              disabled={vote.isPending}
+              className="flex items-center gap-2 rounded-full bg-like px-8 py-4 text-lg font-bold text-like-foreground transition-transform hover:scale-105 disabled:opacity-60"
+            >
+              <ThumbsUp className="size-6" /> Лайк
+            </button>
+            <button
+              onClick={() => vote.mutate(-1)}
+              disabled={vote.isPending}
+              className="flex items-center gap-2 rounded-full bg-dislike px-8 py-4 text-lg font-bold text-dislike-foreground transition-transform hover:scale-105 disabled:opacity-60"
+            >
+              <ThumbsDown className="size-6" /> Дизлайк
+            </button>
+          </div>
+        </section>
+
+        <section className="rounded-3xl bg-card p-6 shadow-soft">
+          <div className="mb-4 flex items-center justify-between">
+            <button onClick={() => shift(-1)} aria-label="Прошлый месяц" className="rounded-full p-2 hover:bg-muted">
+              <ChevronLeft />
+            </button>
+            <h2 className="text-xl font-bold capitalize text-foreground">
+              {current.emoji} {current.name} · {monthName}
+            </h2>
+            <button onClick={() => shift(1)} aria-label="Следующий месяц" className="rounded-full p-2 hover:bg-muted">
+              <ChevronRight />
+            </button>
+          </div>
+          <div className="grid grid-cols-7 gap-1.5 text-center">
+            {WEEK.map((w) => (
+              <div key={w} className="text-xs font-semibold text-muted-foreground">{w}</div>
+            ))}
+            {cells.map((d, i) => {
+              if (!d) return <div key={i} />;
+              const key = `${ym.y}-${pad(ym.m + 1)}-${pad(d)}`;
+              const dv = data.filter((v) => v.member === member && v.day === key);
+              const up = dv.filter((v) => v.value > 0).length;
+              const down = dv.length - up;
+              const tone = up > down ? "bg-like/20" : down > up ? "bg-dislike/20" : "bg-muted";
+              return (
+                <div key={i} className={`flex aspect-square flex-col items-center justify-center rounded-xl ${tone} ${key === today ? "ring-2 ring-primary" : ""}`}>
+                  <span className="text-sm font-bold text-foreground">{d}</span>
+                  {dv.length > 0 && (
+                    <span className="text-[10px] leading-tight text-foreground sm:text-xs">👍{up} 👎{down}</span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="rounded-3xl bg-card p-6 shadow-soft">
+          <h2 className="mb-3 flex items-center gap-2 text-xl font-bold text-foreground">
+            <Trophy className="text-primary" /> У кого лучше оценки за месяц
+          </h2>
+          <ol className="space-y-2">
+            {board.map((x, i) => (
+              <li key={x.id} className="flex items-center justify-between rounded-2xl bg-muted px-4 py-2">
+                <span className="font-semibold text-foreground">{i + 1}. {x.emoji} {x.name}</span>
+                <span className="font-bold text-foreground">{score(x.id) > 0 ? "+" : ""}{score(x.id)}</span>
+              </li>
+            ))}
+          </ol>
+          {leader && leaderScore > 0 && (
+            <p className="mt-3 text-center font-semibold text-primary">Лидер месяца: {leader.emoji} {leader.name}!</p>
+          )}
+        </section>
+      </div>
+    </main>
   );
 }

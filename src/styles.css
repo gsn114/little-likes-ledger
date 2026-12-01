@@ -62,6 +62,12 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-like: var(--like);
+  --color-like-foreground: var(--like-foreground);
+  --color-dislike: var(--dislike);
+  --color-dislike-foreground: var(--dislike-foreground);
+  --font-display: "Nunito", system-ui, sans-serif;
+  --shadow-soft: 0 10px 30px -12px oklch(0.6 0.12 40 / 0.35);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -74,18 +80,22 @@
 
 :root {
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.129 0.042 264.695);
+  --background: oklch(0.97 0.025 75);
+  --foreground: oklch(0.28 0.04 40);
   --card: oklch(1 0 0);
+  --like: oklch(0.68 0.16 150);
+  --like-foreground: oklch(1 0 0);
+  --dislike: oklch(0.63 0.2 25);
+  --dislike-foreground: oklch(1 0 0);
   --card-foreground: oklch(0.129 0.042 264.695);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.129 0.042 264.695);
-  --primary: oklch(0.208 0.042 265.755);
-  --primary-foreground: oklch(0.984 0.003 247.858);
+  --primary: oklch(0.65 0.17 45);
+  --primary-foreground: oklch(1 0 0);
   --secondary: oklch(0.968 0.007 247.896);
   --secondary-foreground: oklch(0.208 0.042 265.755);
-  --muted: oklch(0.968 0.007 247.896);
-  --muted-foreground: oklch(0.554 0.046 257.417);
+  --muted: oklch(0.95 0.03 75);
+  --muted-foreground: oklch(0.5 0.04 50);
   --accent: oklch(0.968 0.007 247.896);
   --accent-foreground: oklch(0.208 0.042 265.755);
   --destructive: oklch(0.577 0.245 27.325);
@@ -154,3 +164,5 @@
     color: var(--color-foreground);
   }
 }
+
+body { font-family: "Nunito", system-ui, sans-serif; }
