@@ -29,4 +29,4 @@ use the editor.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
 
-- Family votes live in public.votes (voter, member, day, value ±1), one per voter+member+day, anon read/insert/delete; voter chosen on device (localStorage): the family app has no sign-in by design.
+- Family votes live in public.votes (voter, member, day, value ±1), one per voter+member+day, no self-votes (DB check), anon read/insert/delete; voter chosen on device (localStorage): the family app has no sign-in by design.

@@ -23,6 +23,7 @@ export type Database = {
           value: number
           voter: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           day?: string

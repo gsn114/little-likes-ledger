@@ -1,0 +1,1 @@
+ALTER TABLE public.votes ADD CONSTRAINT votes_no_self CHECK (voter IS NULL OR voter <> member);

@@ -78,7 +78,7 @@ function Index() {
 
   const vote = useMutation({
     mutationFn: async (value: 1 | -1) => {
-      if (!voter) return;
+      if (!voter || voter === member) return;
       if (mine) {
         const { error } = await supabase.from("votes").delete().eq("id", mine.id);
         if (error) throw error;
@@ -145,6 +145,9 @@ function Index() {
               </button>
             ))}
           </div>
+          {voter === member && (
+            <p className="mt-3 text-sm font-semibold text-dislike">Себя оценивать нельзя — выберите другую вкладку</p>
+          )}
           {!voter && <p className="mt-3 text-sm text-muted-foreground">Сначала выберите, кто вы</p>}
           {mine && (
             <p className="mt-3 text-sm text-muted-foreground">
@@ -154,7 +157,7 @@ function Index() {
           <div className="mt-4 flex justify-center gap-4">
             <button
               onClick={() => vote.mutate(1)}
-              disabled={vote.isPending || !voter}
+              disabled={vote.isPending || !voter || voter === member}
               aria-pressed={mine?.value === 1}
               className="flex items-center gap-2 rounded-full bg-like px-8 py-4 text-lg font-bold text-like-foreground transition-transform hover:scale-105 disabled:opacity-60 aria-pressed:ring-4 aria-pressed:ring-foreground/30"
             >
@@ -162,7 +165,7 @@ function Index() {
             </button>
             <button
               onClick={() => vote.mutate(-1)}
-              disabled={vote.isPending || !voter}
+              disabled={vote.isPending || !voter || voter === member}
               aria-pressed={mine?.value === -1}
               className="flex items-center gap-2 rounded-full bg-dislike px-8 py-4 text-lg font-bold text-dislike-foreground transition-transform hover:scale-105 disabled:opacity-60 aria-pressed:ring-4 aria-pressed:ring-foreground/30"
             >
